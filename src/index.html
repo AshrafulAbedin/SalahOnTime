@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SalahOnTime</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Onboarding: shown until a location is saved. -->
+    <section id="view-setup" class="view">
+      <header class="setup-head">
+        <div class="mark" aria-hidden="true"></div>
+        <h1>SalahOnTime</h1>
+        <p class="muted">Choose your location to load today&rsquo;s prayer times.</p>
+      </header>
+
+      <button id="detect" class="btn btn-ghost">Detect my location</button>
+
+      <div class="divider"><span>or search</span></div>
+
+      <input
+        id="search"
+        class="input"
+        type="search"
+        placeholder="City name, e.g. Dhaka"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <ul id="results" class="results" role="listbox" aria-label="Matching places"></ul>
+
+      <label class="field">
+        <span>Calculation method</span>
+        <select id="setup-method" class="input"></select>
+      </label>
+
+      <p id="setup-status" class="status" role="status"></p>
+    </section>
+
+    <!-- Main timetable. -->
+    <section id="view-timetable" class="view" hidden>
+      <header class="head">
+        <div>
+          <h1 id="location" class="location">&mdash;</h1>
+          <p id="date" class="muted"></p>
+          <p id="hijri" class="muted small"></p>
+        </div>
+        <button id="open-settings" class="icon-btn" title="Settings" aria-label="Settings">
+          &#9881;
+        </button>
+      </header>
+
+      <p id="banner" class="banner" role="status" hidden></p>
+
+      <ul id="prayers" class="prayers"></ul>
+
+      <footer class="next">
+        <p class="muted small">Next Salah</p>
+        <p id="next-name" class="next-name">&mdash;</p>
+        <p id="next-meta" class="muted"></p>
+      </footer>
+
+      <div class="row">
+        <button id="refresh" class="btn btn-ghost">Refresh times</button>
+        <button id="minimize" class="btn btn-ghost">Hide to tray</button>
+      </div>
+    </section>
+
+    <!-- Settings. -->
+    <section id="view-settings" class="view" hidden>
+      <header class="head">
+        <h1 class="location">Settings</h1>
+        <button id="close-settings" class="icon-btn" title="Back" aria-label="Back">&times;</button>
+      </header>
+
+      <label class="field">
+        <span>Location</span>
+        <input
+          id="settings-search"
+          class="input"
+          type="search"
+          placeholder="Search a city to change"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+      <p id="current-location" class="muted small"></p>
+      <ul id="settings-results" class="results" role="listbox" aria-label="Matching places"></ul>
+
+      <label class="field">
+        <span>Calculation method</span>
+        <select id="settings-method" class="input"></select>
+      </label>
+
+      <ul class="toggles">
+        <li>
+          <label><input type="checkbox" id="opt-notifications" /><span>Notify me at each Salah</span></label>
+        </li>
+        <li>
+          <label><input type="checkbox" id="opt-startup" /><span>Start when I sign in</span></label>
+        </li>
+        <li>
+          <label><input type="checkbox" id="opt-tray" /><span>Closing the window hides to tray</span></label>
+        </li>
+        <li>
+          <label><input type="checkbox" id="opt-24h" /><span>Use a 24-hour clock</span></label>
+        </li>
+      </ul>
+
+      <label class="field" style="margin-top: 10px;">
+        <span>Custom Notification Sound (Max 2MB)</span>
+        <input type="file" id="opt-sound" class="input" accept="audio/*" />
+      </label>
+      <div class="row" style="margin-top: 5px;">
+        <button id="test-sound" class="btn btn-ghost">Test Sound</button>
+        <button id="clear-sound" class="btn btn-ghost">Clear Sound</button>
+      </div>
+
+      <p id="settings-status" class="status" role="status"></p>
+
+      <div class="row">
+        <button id="save-settings" class="btn">Save</button>
+        <button id="quit" class="btn btn-quiet">Quit SalahOnTime</button>
+      </div>
+
+      <p class="muted small credit">
+        Times from the AlAdhan API &middot; places from Open-Meteo
+      </p>
+    </section>
+
+    <script src="app.js"></script>
+  </body>
+</html>

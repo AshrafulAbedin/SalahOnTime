@@ -1,0 +1,15 @@
+{
+  "name": "salah-on-time",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal desktop prayer-times companion. Tray-resident, notifies at each Salah.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
