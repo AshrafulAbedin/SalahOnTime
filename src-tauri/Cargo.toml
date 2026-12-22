@@ -1,6 +1,6 @@
 [package]
 name = "salah-on-time"
-version = "0.1.0"
+version = "0.2.0"
 description = "Minimal desktop prayer-times companion"
 authors = ["Ashraful Abedin Fardin"]
 edition = "2021"
@@ -18,13 +18,10 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-chrono = { version = "0.4", features = ["serde"] }
-tokio = { version = "1", features = ["time"] }
+chrono = "0.4"
+tokio = { version = "1", features = ["sync", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "charset", "http2"] }
-
-# Autostart is desktop-only. Bundled for Windows, macOS and Linux alike:
-# the plugin writes a registry Run key, a LaunchAgent, or an XDG .desktop entry.
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Writes a registry Run key, a LaunchAgent, or an XDG .desktop entry.
 tauri-plugin-autostart = "2"
 
 [profile.release]

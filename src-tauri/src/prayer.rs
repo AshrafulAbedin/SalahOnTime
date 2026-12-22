@@ -1,97 +1,117 @@
-//! AlAdhan API client plus the timetable model the UI and scheduler share.
+//! AlAdhan timetable client, plus the place lookups used in Settings.
 //!
 //! Times are requested with `iso8601=true`, so every prayer arrives as an
-//! absolute instant with the *location's* UTC offset attached. That keeps the
-//! app correct when the machine clock sits in a different timezone than the
-//! selected city.
+//! absolute instant carrying the *location's* UTC offset. That keeps the app
+//! correct when the machine clock is in a different timezone than the city.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use chrono::{DateTime, Duration, FixedOffset, NaiveDate, Utc};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Location;
 
-const ALADHAN: &str = "https://api.aladhan.com/v1/timings";
-const GEOCODE: &str = "https://geocoding-api.open-meteo.com/v1/search";
-const IP_LOOKUP: &str = "https://ipwho.is/";
+const TIMINGS_URL: &str = "https://api.aladhan.com/v1/timings";
+const GEOCODE_URL: &str = "https://geocoding-api.open-meteo.com/v1/search";
+const IP_LOOKUP_URL: &str = "https://ipwho.is/";
 
-/// The six rows shown in the timetable. Sunrise is displayed but never
-/// notified — it marks the end of Fajr, not a prayer.
-const ROWS: [(&str, bool); 6] = [
-    ("Fajr", true),
-    ("Sunrise", false),
-    ("Dhuhr", true),
-    ("Asr", true),
-    ("Maghrib", true),
-    ("Isha", true),
-];
+/// Refetch at least this often, even within the same day.
+const MAX_AGE_HOURS: i64 = 12;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
+pub const PRAYERS: [&str; 5] = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+
+#[derive(Clone, Debug)]
 pub struct Prayer {
-    pub name: String,
-    /// Absolute instant, RFC3339 with the location's offset.
-    pub at: String,
-    /// "HH:MM" in the location's local time, ready to render.
-    pub clock: String,
-    /// Whether this row triggers a notification.
-    pub notify: bool,
+    pub name: &'static str,
+    pub at: DateTime<FixedOffset>,
 }
 
-impl Prayer {
-    pub fn instant(&self) -> Option<DateTime<Utc>> {
-        DateTime::parse_from_rfc3339(&self.at)
-            .ok()
-            .map(|dt| dt.with_timezone(&Utc))
-    }
-}
-
-/// One calendar day at one location.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Day {
-    /// Gregorian date at the location, ISO `YYYY-MM-DD`.
-    pub date: String,
-    pub weekday: String,
-    pub readable: String,
-    pub hijri: String,
-    pub timezone: String,
-    /// Seconds east of UTC at the location on this day.
-    pub utc_offset: i32,
-    pub prayers: Vec<Prayer>,
-}
-
-/// Everything the UI needs in one payload: today's rows plus a merged
-/// schedule so "next prayer" stays correct across midnight.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
+/// Today at the location, plus a schedule spanning yesterday to tomorrow so
+/// "previous" and "next" prayer stay correct across midnight.
+#[derive(Clone, Debug)]
 pub struct Timetable {
-    pub location_name: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    pub method_id: u32,
-    pub method_name: String,
-    pub today: Day,
-    /// Every prayer still ahead of the fetch instant, sorted.
-    pub upcoming: Vec<Prayer>,
-    pub fetched_at: String,
-    /// True when the network failed and these times came from the last
-    /// successful fetch.
+    pub date: NaiveDate,
+    pub date_label: String,
+    pub hijri: String,
+    pub sunrise: DateTime<FixedOffset>,
+    pub schedule: Vec<Prayer>,
+    pub fetched_at: DateTime<Utc>,
+    /// The last refresh failed; these times come from an earlier fetch.
     pub stale: bool,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Place {
-    pub name: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    pub timezone: String,
-    pub country: String,
-    pub admin: String,
+impl Timetable {
+    pub fn next_after(&self, now: DateTime<Utc>) -> Option<&Prayer> {
+        self.schedule.iter().find(|p| p.at > now)
+    }
+
+    /// False once the day has rolled over at the location or the data is old.
+    pub fn is_current(&self, now: DateTime<Utc>) -> bool {
+        let local_date = now.with_timezone(self.sunrise.offset()).date_naive();
+        local_date == self.date && now - self.fetched_at < Duration::hours(MAX_AGE_HOURS)
+    }
+}
+
+/// "17:15" or "5:15 PM".
+pub fn format_time(at: &DateTime<FixedOffset>, use_24_hour: bool) -> String {
+    at.format(if use_24_hour { "%H:%M" } else { "%-I:%M %p" }).to_string()
+}
+
+#[derive(Serialize)]
+pub struct Method {
+    id: u32,
+    name: &'static str,
+}
+
+/// Calculation methods offered in Settings; ids match AlAdhan's `method`.
+pub const METHODS: &[Method] = &[
+    Method { id: 3, name: "Muslim World League" },
+    Method { id: 1, name: "University of Islamic Sciences, Karachi" },
+    Method { id: 2, name: "Islamic Society of North America (ISNA)" },
+    Method { id: 4, name: "Umm Al-Qura University, Makkah" },
+    Method { id: 5, name: "Egyptian General Authority of Survey" },
+    Method { id: 7, name: "Institute of Geophysics, University of Tehran" },
+    Method { id: 0, name: "Shia Ithna-Ashari, Leva Institute, Qum" },
+    Method { id: 8, name: "Gulf Region" },
+    Method { id: 9, name: "Kuwait" },
+    Method { id: 10, name: "Qatar" },
+    Method { id: 11, name: "Majlis Ugama Islam Singapura, Singapore" },
+    Method { id: 12, name: "Union Organization Islamic de France" },
+    Method { id: 13, name: "Diyanet Isleri Baskanligi, Turkey" },
+    Method { id: 15, name: "Moonsighting Committee Worldwide" },
+    Method { id: 17, name: "Jabatan Kemajuan Islam Malaysia (JAKIM)" },
+    Method { id: 20, name: "Kementerian Agama Republik Indonesia" },
+];
+
+// ---------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------
+
+fn http() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(concat!("SalahOnTime/", env!("CARGO_PKG_VERSION")))
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .expect("HTTP client")
+    })
+}
+
+async fn get_json<T: DeserializeOwned>(req: reqwest::RequestBuilder, service: &str) -> Result<T, String> {
+    let res = req.send().await.map_err(|e| format!("network error: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("{service} returned HTTP {}", res.status()));
+    }
+    res.json()
+        .await
+        .map_err(|e| format!("unexpected response from {service}: {e}"))
 }
 
 // ---------------------------------------------------------------------------
-// Raw API shapes — only the fields actually consumed.
+// Timetable
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -101,9 +121,8 @@ struct TimingsEnvelope {
 
 #[derive(Deserialize)]
 struct TimingsData {
-    timings: std::collections::HashMap<String, String>,
+    timings: HashMap<String, String>,
     date: ApiDate,
-    meta: ApiMeta,
 }
 
 #[derive(Deserialize)]
@@ -115,7 +134,6 @@ struct ApiDate {
 
 #[derive(Deserialize)]
 struct ApiGregorian {
-    date: String, // DD-MM-YYYY
     weekday: ApiNamed,
 }
 
@@ -131,164 +149,105 @@ struct ApiNamed {
     en: String,
 }
 
-#[derive(Deserialize)]
-struct ApiMeta {
-    timezone: String,
-    method: ApiMethod,
-}
-
-#[derive(Deserialize)]
-struct ApiMethod {
-    id: u32,
-    name: String,
-}
-
-fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .user_agent(concat!("SalahOnTime/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| format!("cannot create HTTP client: {e}"))
-}
-
-/// Fetches one Gregorian day at one location.
-async fn fetch_day(
-    http: &reqwest::Client,
-    loc: &Location,
-    method: u32,
+struct Day {
     date: NaiveDate,
-) -> Result<(Day, u32, String), String> {
-    let url = format!("{ALADHAN}/{}", date.format("%d-%m-%Y"));
-    let res = http
-        .get(&url)
+    label: String,
+    hijri: String,
+    sunrise: DateTime<FixedOffset>,
+    prayers: Vec<Prayer>,
+}
+
+async fn fetch_day(loc: &Location, method: u32, school: u8, date: NaiveDate) -> Result<Day, String> {
+    let req = http()
+        .get(format!("{TIMINGS_URL}/{}", date.format("%d-%m-%Y")))
         .query(&[
             ("latitude", loc.latitude.to_string()),
             ("longitude", loc.longitude.to_string()),
             ("method", method.to_string()),
+            ("school", school.to_string()),
             ("iso8601", "true".to_string()),
-        ])
-        .send()
-        .await
-        .map_err(|e| format!("network error: {e}"))?;
+        ]);
+    let data = get_json::<TimingsEnvelope>(req, "AlAdhan").await?.data;
 
-    if !res.status().is_success() {
-        return Err(format!("AlAdhan returned HTTP {}", res.status()));
-    }
-
-    let body: TimingsEnvelope = res
-        .json()
-        .await
-        .map_err(|e| format!("unexpected response from AlAdhan: {e}"))?;
-
-    let mut prayers = Vec::with_capacity(ROWS.len());
-    let mut offset_secs = 0i32;
-
-    for (name, notify) in ROWS {
-        let raw = body
-            .data
+    let time = |name: &str| -> Result<DateTime<FixedOffset>, String> {
+        let raw = data
             .timings
             .get(name)
             .ok_or_else(|| format!("AlAdhan response is missing {name}"))?;
-        let parsed = DateTime::parse_from_rfc3339(raw)
-            .map_err(|e| format!("cannot read {name} time \"{raw}\": {e}"))?;
-        offset_secs = parsed.offset().local_minus_utc();
-        prayers.push(Prayer {
-            name: name.to_string(),
-            at: parsed.to_rfc3339(),
-            clock: parsed.format("%H:%M").to_string(),
-            notify,
-        });
-    }
-
-    // AlAdhan reports the Gregorian date as DD-MM-YYYY; normalise to ISO.
-    let iso_date = NaiveDate::parse_from_str(&body.data.date.gregorian.date, "%d-%m-%Y")
-        .map(|d| d.to_string())
-        .unwrap_or_else(|_| date.to_string());
-
-    let day = Day {
-        date: iso_date,
-        weekday: body.data.date.gregorian.weekday.en,
-        readable: body.data.date.readable,
-        hijri: format!(
-            "{} {} {} AH",
-            body.data.date.hijri.day.trim_start_matches('0'),
-            body.data.date.hijri.month.en,
-            body.data.date.hijri.year
-        ),
-        timezone: body.data.meta.timezone,
-        utc_offset: offset_secs,
-        prayers,
+        DateTime::parse_from_rfc3339(raw).map_err(|e| format!("cannot read {name} time \"{raw}\": {e}"))
     };
 
-    Ok((day, body.data.meta.method.id, body.data.meta.method.name))
+    let prayers = PRAYERS
+        .iter()
+        .map(|&name| -> Result<Prayer, String> { Ok(Prayer { name, at: time(name)? }) })
+        .collect::<Result<Vec<_>, String>>()?;
+    let sunrise = time("Sunrise")?;
+
+    Ok(Day {
+        date,
+        label: format!("{}, {}", data.date.gregorian.weekday.en, data.date.readable),
+        hijri: format!(
+            "{} {} {} AH",
+            data.date.hijri.day.trim_start_matches('0'),
+            data.date.hijri.month.en,
+            data.date.hijri.year
+        ),
+        sunrise,
+        prayers,
+    })
 }
 
-/// Fetches the three-day window around "now" and picks the day that is
-/// actually current *at the location*.
-///
-/// A location can be up to 14 hours ahead of UTC or 12 behind, so its local
-/// date is always one of {utc_date - 1, utc_date, utc_date + 1}. Fetching all
-/// three costs three requests once per day and removes every timezone edge
-/// case — including "what comes next" in the hours just after Isha.
-pub async fn fetch_timetable(loc: &Location, method: u32) -> Result<Timetable, String> {
-    let http = client()?;
+/// Fetches yesterday, today and tomorrow *at the location*.
+pub async fn fetch_timetable(loc: &Location, method: u32, school: u8) -> Result<Timetable, String> {
     let now = Utc::now();
-    let base = now.date_naive();
+
+    // The location may be a day ahead of or behind UTC. Fetch UTC's date first
+    // to learn its offset, then work out which day it is there.
+    let probe = fetch_day(loc, method, school, now.date_naive()).await?;
+    let today = now.with_timezone(probe.sunrise.offset()).date_naive();
+    let mut probe = Some(probe);
 
     let mut days = Vec::with_capacity(3);
-    let mut method_id = method;
-    let mut method_name = String::new();
-
-    for delta in [-1i64, 0, 1] {
-        let date = base + Duration::days(delta);
-        let (day, id, name) = fetch_day(&http, loc, method, date).await?;
-        method_id = id;
-        method_name = name;
+    for date in [today.pred_opt(), Some(today), today.succ_opt()].into_iter().flatten() {
+        let day = match probe.take() {
+            Some(p) if p.date == date => p,
+            other => {
+                probe = other;
+                fetch_day(loc, method, school, date).await?
+            }
+        };
         days.push(day);
     }
 
-    // Resolve "today at the location" using the offset the API reported.
-    let offset = FixedOffset::east_opt(days[1].utc_offset)
-        .or_else(|| FixedOffset::east_opt(0))
-        .expect("UTC is a valid fixed offset");
-    let local_today = now.with_timezone(&offset).date_naive().to_string();
-
-    let today_idx = days.iter().position(|d| d.date == local_today).unwrap_or(1);
-    let today = days[today_idx].clone();
-
-    // Everything still ahead of us, across the whole window.
-    let mut upcoming: Vec<Prayer> = days
-        .iter()
-        .flat_map(|d| d.prayers.iter().cloned())
-        .filter(|p| p.instant().is_some_and(|i| i > now))
-        .collect();
-    upcoming.sort_by_key(|p| p.instant());
+    let schedule = days.iter().flat_map(|d| d.prayers.iter().cloned()).collect();
+    let current = days
+        .into_iter()
+        .find(|d| d.date == today)
+        .ok_or("AlAdhan did not return today's times")?;
 
     Ok(Timetable {
-        location_name: loc.name.clone(),
-        latitude: loc.latitude,
-        longitude: loc.longitude,
-        method_id,
-        method_name,
-        today,
-        upcoming,
-        fetched_at: now.to_rfc3339(),
+        date: current.date,
+        date_label: current.label,
+        hijri: current.hijri,
+        sunrise: current.sunrise,
+        schedule,
+        fetched_at: now,
         stale: false,
     })
 }
 
-/// The next prayer after `after` that should raise a notification.
-pub fn next_notifiable(table: &Timetable, after: DateTime<Utc>) -> Option<(Prayer, DateTime<Utc>)> {
-    table
-        .upcoming
-        .iter()
-        .filter(|p| p.notify)
-        .find_map(|p| p.instant().filter(|i| *i > after).map(|i| (p.clone(), i)))
-}
+// ---------------------------------------------------------------------------
+// Places
+// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// Location lookup
-// ---------------------------------------------------------------------------
+fn join_region(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .filter(|s| !s.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 #[derive(Deserialize)]
 struct GeoEnvelope {
@@ -302,51 +261,30 @@ struct GeoResult {
     latitude: f64,
     longitude: f64,
     #[serde(default)]
-    timezone: String,
-    #[serde(default)]
     country: String,
     #[serde(default)]
     admin1: String,
 }
 
-/// City search via Open-Meteo's open geocoding API (no key, no account).
-pub async fn search_places(query: &str) -> Result<Vec<Place>, String> {
+/// City search via Open-Meteo's keyless geocoding API.
+pub async fn search_places(query: &str) -> Result<Vec<Location>, String> {
     let query = query.trim();
     if query.is_empty() {
         return Ok(Vec::new());
     }
-    let http = client()?;
-    let res = http
-        .get(GEOCODE)
-        .query(&[
-            ("name", query),
-            ("count", "8"),
-            ("language", "en"),
-            ("format", "json"),
-        ])
-        .send()
-        .await
-        .map_err(|e| format!("network error: {e}"))?;
-
-    if !res.status().is_success() {
-        return Err(format!("geocoder returned HTTP {}", res.status()));
-    }
-
-    let body: GeoEnvelope = res
-        .json()
-        .await
-        .map_err(|e| format!("unexpected response from geocoder: {e}"))?;
+    let req = http()
+        .get(GEOCODE_URL)
+        .query(&[("name", query), ("count", "8"), ("language", "en"), ("format", "json")]);
+    let body: GeoEnvelope = get_json(req, "the geocoder").await?;
 
     Ok(body
         .results
         .into_iter()
-        .map(|r| Place {
+        .map(|r| Location {
+            region: join_region(&[r.admin1.as_str(), r.country.as_str()]),
             name: r.name,
             latitude: r.latitude,
             longitude: r.longitude,
-            timezone: r.timezone,
-            country: r.country,
-            admin: r.admin1,
         })
         .collect())
 }
@@ -366,70 +304,20 @@ struct IpEnvelope {
     latitude: f64,
     #[serde(default)]
     longitude: f64,
-    #[serde(default)]
-    timezone: IpTimezone,
 }
 
-#[derive(Deserialize, Default)]
-struct IpTimezone {
-    #[serde(default)]
-    id: String,
-}
-
-/// Best-effort automatic location from the public IP. Coarse (city level) but
-/// needs no permission prompt and no key — the user can always correct it.
-pub async fn detect_location() -> Result<Place, String> {
-    let http = client()?;
-    let body: IpEnvelope = http
-        .get(IP_LOOKUP)
-        .send()
-        .await
-        .map_err(|e| format!("network error: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("unexpected response from IP lookup: {e}"))?;
-
+/// City-level location from the public IP address.
+pub async fn detect_location() -> Result<Location, String> {
+    let body: IpEnvelope = get_json(http().get(IP_LOOKUP_URL), "the IP lookup").await?;
     if !body.success {
         return Err(body
             .message
-            .unwrap_or_else(|| "could not detect location from your network".to_string()));
+            .unwrap_or_else(|| "could not detect a location from your network".to_string()));
     }
-
-    let name = if body.city.is_empty() {
-        body.country.clone()
-    } else {
-        body.city.clone()
-    };
-
-    Ok(Place {
-        name,
+    Ok(Location {
+        name: if body.city.is_empty() { body.country.clone() } else { body.city },
+        region: join_region(&[body.region.as_str(), body.country.as_str()]),
         latitude: body.latitude,
         longitude: body.longitude,
-        timezone: body.timezone.id,
-        country: body.country,
-        admin: body.region,
     })
-}
-
-/// Calculation methods offered in Settings. Ids match AlAdhan's `method`
-/// parameter; the list is trimmed to the widely used ones.
-pub fn calculation_methods() -> Vec<(u32, &'static str)> {
-    vec![
-        (3, "Muslim World League"),
-        (2, "Islamic Society of North America (ISNA)"),
-        (5, "Egyptian General Authority of Survey"),
-        (4, "Umm Al-Qura University, Makkah"),
-        (1, "University of Islamic Sciences, Karachi"),
-        (7, "Institute of Geophysics, University of Tehran"),
-        (0, "Shia Ithna-Ashari, Leva Institute, Qum"),
-        (8, "Gulf Region"),
-        (9, "Kuwait"),
-        (10, "Qatar"),
-        (11, "Majlis Ugama Islam Singapura, Singapore"),
-        (12, "Union Organization Islamic de France"),
-        (13, "Diyanet Isleri Baskanligi, Turkey"),
-        (15, "Moonsighting Committee Worldwide"),
-        (17, "Jabatan Kemajuan Islam Malaysia (JAKIM)"),
-        (20, "Kementerian Agama Republik Indonesia"),
-    ]
 }

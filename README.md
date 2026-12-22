@@ -3,7 +3,7 @@
 A small desktop utility that keeps today's Salah timetable in your system tray
 and raises a native notification the moment each prayer time begins.
 
-No account, no backend, no database — just a settings file and one API call a
+No account, no backend, no database — just a settings file and a few API calls a
 day.
 
 ## Stack
@@ -40,25 +40,29 @@ npm run build      # optimised build + installer
 
 ## How it behaves
 
-**First launch** — the setup screen asks for a location, either detected from
-your IP or searched by city name. Picking one saves the settings file and
-loads the timetable.
+**Window**: two tabs. *Today* shows the next prayer with a countdown and
+cards for the five daily prayers. The bell on each card turns that prayer's
+notifications on or off. *Settings* holds the location, calculation method,
+Asr school, reminder lead time, clock format, and the startup and tray options.
 
-**Normal launch** — settings load from disk, the timetable is fetched once, the
-tray icon appears, and the app waits in the background.
+**Tray**: the icon's tooltip and the first line of its menu show the next
+prayer. Left-click opens the window; the menu has Open and Quit.
 
-**Notifications** — a single background loop wakes every 15 seconds, re-derives
-the next prayer from absolute instants, and fires exactly one notification per
-prayer. It is deliberately not a timer-per-prayer: this survives sleep,
-hibernation, clock changes and timezone changes. A prayer whose time passed
-more than 5 minutes ago (machine was asleep) is skipped rather than announced
-late.
+**First launch** opens Settings. Search for a city or use your network
+location; the timetable loads as soon as you pick one.
 
-**Offline** — a failed fetch keeps the last known times, marks them stale, and
-shows a banner. It never blanks the timetable.
+**Notifications**: a single background loop wakes every 5 seconds,
+re-derives everything from absolute instants, and sends an optional reminder
+before each enabled prayer plus one when it begins. It is deliberately not a
+timer per prayer, so it survives sleep, hibernation, clock changes and timezone
+changes. An alert more than a few minutes late (the machine was asleep) is
+skipped rather than sent late.
 
-**Closing the window** hides to the tray. Quitting is an explicit action, from
-the tray menu or the Settings screen.
+**Offline**: a failed fetch keeps the last known times, marks them as offline,
+and retries every minute. It never blanks the timetable.
+
+**Closing the window** hides it to the tray, unless you turn that off in
+Settings. Quit from the tray menu.
 
 ## API strategy
 
@@ -67,13 +71,12 @@ The timetable is fetched once per day, not on a poll. A refresh happens when:
 - there is no timetable in memory yet,
 - the calendar day has rolled over *at the selected location*,
 - the cached data is more than 12 hours old,
-- or you ask for one (tray → Refresh Times).
+- or you press Retry after a failed fetch.
 
 Times are requested with `iso8601=true`, so each prayer arrives as an absolute
-instant carrying the location's own UTC offset. The app fetches a three-day
-window (yesterday/today/tomorrow in UTC terms) because a location can sit
-anywhere from UTC−12 to UTC+14 — this makes "which day is it there" and "what
-comes after Isha" exact rather than approximate.
+instant carrying the location's own UTC offset. The app fetches yesterday,
+today and tomorrow *at the location*, which may be a day ahead of or behind
+UTC. That makes "which day is it there" and "what comes after Isha" exact.
 
 ## Settings
 
@@ -86,16 +89,18 @@ Stored as one JSON file, no database:
 ```json
 {
   "location": {
-    "latitude": 23.8103,
-    "longitude": 90.4125,
     "name": "Dhaka",
-    "timezone": "Asia/Dhaka"
+    "region": "Dhaka Division, Bangladesh",
+    "latitude": 23.8103,
+    "longitude": 90.4125
   },
   "calculationMethod": 3,
-  "notificationsEnabled": true,
+  "asrSchool": 0,
+  "preAlertMinutes": 10,
+  "prayerAlerts": { "fajr": true, "dhuhr": true, "asr": true, "maghrib": true, "isha": true },
+  "use24Hour": false,
   "startWithSystem": false,
-  "minimizeToTray": true,
-  "use24Hour": false
+  "minimizeToTray": true
 }
 ```
 
@@ -133,28 +138,26 @@ sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl \
 ## Layout
 
 ```
-src/                  index.html, style.css, app.js — the whole UI
+src/                  index.html, style.css, app.js: the window, which only
+                      renders snapshots sent by Rust and saves settings
 src-tauri/src/
   main.rs             entry point
-  lib.rs              commands, app setup, window/tray lifecycle
-  prayer.rs           AlAdhan + geocoding clients, timetable model
-  scheduler.rs        background loop, notification dispatch
+  lib.rs              commands, app setup, window lifecycle
+  prayer.rs           AlAdhan, geocoding and IP lookup clients; timetable model
+  scheduler.rs        background loop: fetching and notifications
   settings.rs         load/save the JSON config
-  state.rs            shared in-memory state
+  state.rs            shared in-memory state and the snapshot sent to the window
   tray.rs             tray icon and menu
-docs/PLAN.md          the original design document
 ```
 
 ## Not in this build
 
 By design: no accounts, no cloud sync, no database, no prayer history, no
-analytics. See `docs/PLAN.md` §19.
+analytics.
 
 Known gaps to pick up next:
 
-- Only one instance can usefully run at a time; launching a second one is not
-  yet prevented.
-- A failure to register autostart is logged to stderr but not surfaced in the
-  UI.
-- Qibla direction, adhan audio, and per-prayer notification toggles are not
+- Launching a second instance is not yet prevented.
+- A failure to register autostart is logged to stderr but not shown in the UI.
+- Qibla direction, adhan audio, and per-prayer time adjustments are not
   implemented.

@@ -1,8 +1,8 @@
 {
   "name": "salah-on-time",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Minimal desktop prayer-times companion. Tray-resident, notifies at each Salah.",
+  "description": "Prayer times in your system tray, with a reminder before and an alert at each prayer.",
   "license": "MIT",
   "scripts": {
     "dev": "tauri dev",

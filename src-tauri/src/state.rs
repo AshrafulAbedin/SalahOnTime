@@ -1,26 +1,35 @@
-//! Shared in-memory state. Prayer times live here and nowhere else — only
-//! settings ever touch the disk.
+//! Shared in-memory state. Prayer times live only here; settings are also
+//! persisted to disk.
 
 use std::collections::HashSet;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
-use crate::prayer::Timetable;
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+use tokio::sync::Notify;
+
+use crate::prayer::{self, Timetable};
 use crate::settings::Settings;
 
+/// After a failed fetch, wait this long before trying again.
+const RETRY_AFTER: Duration = Duration::from_secs(60);
+
 #[derive(Default)]
-struct Inner {
-    settings: Settings,
-    timetable: Option<Timetable>,
-    /// RFC3339 instants already announced, so a prayer never notifies twice.
-    announced: HashSet<String>,
-    /// Last network error, surfaced in the UI alongside stale times.
-    last_error: Option<String>,
-    /// Set by "Refresh times"; consumed by the next scheduler tick.
-    refresh_requested: bool,
+pub struct Inner {
+    pub settings: Settings,
+    pub timetable: Option<Timetable>,
+    /// Last fetch error, shown in the UI next to stale times.
+    pub error: Option<String>,
+    pub last_failure: Option<Instant>,
+    /// Alerts already sent, as (prayer timestamp, kind), so none fires twice.
+    pub announced: HashSet<(i64, &'static str)>,
 }
 
 pub struct AppState {
     inner: Mutex<Inner>,
+    /// Wakes the scheduler early, e.g. right after the location changes.
+    pub wake: Notify,
 }
 
 impl AppState {
@@ -30,77 +39,90 @@ impl AppState {
                 settings,
                 ..Inner::default()
             }),
+            wake: Notify::new(),
         }
     }
 
-    /// A poisoned lock would mean a panic while holding it; recovering is
-    /// strictly better than taking the whole tray app down with it.
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+    /// A poisoned lock means a panic while it was held; carrying on beats
+    /// taking the whole tray app down.
+    pub fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
+}
 
-    pub fn settings(&self) -> Settings {
-        self.lock().settings.clone()
+impl Inner {
+    /// Replaces settings, dropping the timetable if it no longer applies.
+    pub fn set_settings(&mut self, next: Settings) {
+        if !self.settings.same_times(&next) {
+            self.timetable = None;
+            self.error = None;
+            self.last_failure = None;
+        }
+        self.settings = next;
     }
 
-    /// Replaces settings. Any change that affects the times themselves drops
-    /// the cached timetable so the next tick refetches immediately.
-    pub fn set_settings(&self, next: Settings) {
-        let mut inner = self.lock();
-        let times_changed = inner.settings.calculation_method != next.calculation_method
-            || inner.settings.location != next.location;
-        inner.settings = next;
-        if times_changed {
-            inner.timetable = None;
-            inner.announced.clear();
+    pub fn needs_refresh(&self, now: DateTime<Utc>) -> bool {
+        if self.settings.location.is_none()
+            || self.last_failure.is_some_and(|t| t.elapsed() < RETRY_AFTER)
+        {
+            return false;
+        }
+        self.timetable
+            .as_ref()
+            .map_or(true, |t| t.stale || !t.is_current(now))
+    }
+
+    /// Everything the window renders, with times already formatted.
+    pub fn snapshot(&self) -> Snapshot {
+        let use_24_hour = self.settings.use_24_hour;
+        let day = self.timetable.as_ref().map(|t| DayView {
+            date: t.date_label.clone(),
+            hijri: t.hijri.clone(),
+            sunrise: prayer::format_time(&t.sunrise, use_24_hour),
+            stale: t.stale,
+            prayers: t
+                .schedule
+                .iter()
+                .map(|p| PrayerView {
+                    name: p.name,
+                    at: p.at.to_rfc3339(),
+                    time: prayer::format_time(&p.at, use_24_hour),
+                    today: p.at.date_naive() == t.date,
+                })
+                .collect(),
+        });
+        Snapshot {
+            settings: self.settings.clone(),
+            day,
+            error: self.error.clone(),
         }
     }
+}
 
-    pub fn timetable(&self) -> Option<Timetable> {
-        self.lock().timetable.clone()
-    }
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    settings: Settings,
+    day: Option<DayView>,
+    error: Option<String>,
+}
 
-    pub fn set_timetable(&self, table: Option<Timetable>) {
-        let mut inner = self.lock();
-        inner.timetable = table;
-        inner.refresh_requested = false;
-    }
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct DayView {
+    date: String,
+    hijri: String,
+    sunrise: String,
+    stale: bool,
+    /// Yesterday to tomorrow, so the window can find the previous and next
+    /// prayer across midnight.
+    prayers: Vec<PrayerView>,
+}
 
-    /// Marks the held timetable as no longer verified against the API.
-    pub fn mark_stale(&self) {
-        let mut inner = self.lock();
-        if let Some(table) = inner.timetable.as_mut() {
-            table.stale = true;
-        }
-        inner.refresh_requested = false;
-    }
-
-    /// Returns true the first time a given instant is seen.
-    pub fn mark_announced(&self, instant: &str) -> bool {
-        let mut inner = self.lock();
-        if inner.announced.len() > 64 {
-            inner.announced.clear();
-        }
-        inner.announced.insert(instant.to_string())
-    }
-
-    pub fn request_refresh(&self) {
-        self.lock().refresh_requested = true;
-    }
-
-    pub fn refresh_requested(&self) -> bool {
-        self.lock().refresh_requested
-    }
-
-    pub fn set_error(&self, message: &str) {
-        self.lock().last_error = Some(message.to_string());
-    }
-
-    pub fn clear_error(&self) {
-        self.lock().last_error = None;
-    }
-
-    pub fn last_error(&self) -> Option<String> {
-        self.lock().last_error.clone()
-    }
+#[derive(Serialize, Clone)]
+struct PrayerView {
+    name: &'static str,
+    at: String,
+    time: String,
+    today: bool,
 }
