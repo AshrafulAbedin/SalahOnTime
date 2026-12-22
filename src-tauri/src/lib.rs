@@ -66,6 +66,16 @@ fn retry(state: State<AppState>) {
 }
 
 #[tauri::command]
+fn open_window(app: AppHandle) {
+    tray::show_window(&app);
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 fn test_notification(app: AppHandle) {
     scheduler::notify(&app, "SalahOnTime", "Notifications are working.");
 }
@@ -109,12 +119,23 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let to_tray = window.app_handle().state::<AppState>().lock().settings.minimize_to_tray;
-                if to_tray {
+            let app = window.app_handle();
+            match (window.label(), event) {
+                (tray::POPOVER, WindowEvent::Focused(false)) => tray::hide_popover(app),
+                (tray::POPOVER, WindowEvent::CloseRequested { api, .. }) => {
                     api.prevent_close();
-                    let _ = window.hide();
+                    tray::hide_popover(app);
                 }
+                ("main", WindowEvent::CloseRequested { api, .. }) => {
+                    api.prevent_close();
+                    if app.state::<AppState>().lock().settings.minimize_to_tray {
+                        let _ = window.hide();
+                    } else {
+                        // The hidden popover window would keep the app alive.
+                        app.exit(0);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -124,6 +145,8 @@ pub fn run() {
             detect_location,
             save_settings,
             retry,
+            open_window,
+            quit,
             test_notification,
         ])
         .run(tauri::generate_context!())

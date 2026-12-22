@@ -1,12 +1,7 @@
 // SalahOnTime window. It renders the snapshots the Rust side sends and saves
 // settings; fetching, scheduling, notifications and formatting live in Rust.
 
-const { invoke } = window.__TAURI__.core;
-const { listen } = window.__TAURI__.event;
-
-const $ = (id) => document.getElementById(id);
-
-const ARABIC = { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" };
+import { $, ARABIC, invoke, paintHero, prayerStatus, statusKey, subscribe, tickHero } from "./shared.js";
 
 const svg = (body) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -22,8 +17,8 @@ const ICONS = {
 };
 
 let snapshot = null;
-/** `at` of the prayer the Today view was last rendered around. */
-let renderedNextAt;
+/** `statusKey` the Today view was last rendered for. */
+let renderedKey;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -73,11 +68,6 @@ function render(next) {
   renderSettings(settings);
 }
 
-function nextAndPrev(prayers, now) {
-  const i = prayers.findIndex((p) => Date.parse(p.at) > now);
-  return i === -1 ? {} : { next: prayers[i], prev: prayers[i - 1] };
-}
-
 function renderToday() {
   const { settings, day, error } = snapshot;
   $("today").hidden = !day;
@@ -88,33 +78,38 @@ function renderToday() {
       : error
         ? "Couldn't load prayer times."
         : "Loading prayer times…";
-    renderedNextAt = undefined;
+    renderedKey = undefined;
     return;
   }
 
   const now = Date.now();
-  const { next, prev } = nextAndPrev(day.prayers, now);
-  renderedNextAt = next?.at;
-
-  $("hero-name").textContent = next?.name ?? "—";
-  $("hero-ar").textContent = next ? ARABIC[next.name] : "";
-  $("hero-time").textContent = next?.time ?? "--:--";
-  $("progress-from").textContent = prev ? `Since ${prev.name} · ${prev.time}` : "";
-
-  const grid = $("prayer-grid");
-  grid.replaceChildren(
-    ...day.prayers.filter((p) => p.today).map((p) => prayerCard(p, next, now, settings)),
+  const status = prayerStatus(day, now);
+  renderedKey = statusKey(status);
+  paintHero(status, now);
+  $("prayer-grid").replaceChildren(
+    ...day.prayers.filter((p) => p.today).map((p) => prayerCard(p, status, now, settings)),
   );
-  updateCountdown(next, prev, now);
 }
 
-function prayerCard(prayer, next, now, settings) {
+function prayerCard(prayer, status, now, settings) {
   const key = prayer.name.toLowerCase();
   const alertOn = Boolean(settings.prayerAlerts[key]);
-  const isNext = prayer.at === next?.at;
-  const passed = !isNext && Date.parse(prayer.at) < now;
+  const state =
+    prayer.at === status?.current?.at
+      ? "current"
+      : prayer.at === status?.next?.at
+        ? "next"
+        : Date.parse(prayer.at) < now
+          ? "passed"
+          : "upcoming";
+  const [label, dot] = {
+    current: ["Now", " status-dot--live"],
+    next: ["Next", " status-dot--warm"],
+    passed: ["Passed", ""],
+    upcoming: ["Upcoming", ""],
+  }[state];
 
-  const card = el("article", `prayer-card${isNext ? " is-next" : passed ? " is-passed" : ""}`);
+  const card = el("article", `prayer-card is-${state}`);
 
   const head = el("div", "prayer-card-head");
   const icon = el("div", "prayer-icon-box");
@@ -135,41 +130,20 @@ function prayerCard(prayer, next, now, settings) {
   body.append(titleRow, el("div", "prayer-time tabular", prayer.time));
 
   const foot = el("div", "prayer-card-foot");
-  const status = el("span", "prayer-status");
-  status.append(
-    el("span", `status-dot${isNext ? " status-dot--live" : passed ? "" : " status-dot--warm"}`),
-    isNext ? "Next" : passed ? "Passed" : "Upcoming",
-  );
-  foot.append(status);
+  const tag = el("span", "prayer-status");
+  tag.append(el("span", `status-dot${dot}`), label);
+  foot.append(tag);
 
   card.append(head, body, foot);
   return card;
 }
 
-function updateCountdown(next, prev, now) {
-  if (!next) {
-    $("hero-countdown").textContent = "--:--:--";
-    $("progress-pct").textContent = "";
-    $("progress-fill").style.width = "0%";
-    return;
-  }
-  const nextMs = Date.parse(next.at);
-  const secs = Math.max(0, Math.floor((nextMs - now) / 1000));
-  const pad = (n) => String(n).padStart(2, "0");
-  $("hero-countdown").textContent = `${pad(Math.floor(secs / 3600))}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`;
-
-  const prevMs = prev ? Date.parse(prev.at) : nextMs;
-  const pct = nextMs > prevMs ? Math.round(((now - prevMs) / (nextMs - prevMs)) * 100) : 0;
-  $("progress-pct").textContent = prev ? `${pct}%` : "";
-  $("progress-fill").style.width = `${pct}%`;
-}
-
 function tick() {
   if (!snapshot?.day) return;
   const now = Date.now();
-  const { next, prev } = nextAndPrev(snapshot.day.prayers, now);
-  if (next?.at !== renderedNextAt) renderToday();
-  else updateCountdown(next, prev, now);
+  const status = prayerStatus(snapshot.day, now);
+  if (statusKey(status) !== renderedKey) renderToday();
+  else tickHero(status, now);
 }
 
 function renderSettings(settings) {
@@ -286,8 +260,7 @@ async function boot() {
   $("method").append(...methods.map((m) => new Option(m.name, String(m.id))));
 
   wire();
-  await listen("snapshot", (event) => render(event.payload));
-  render(await invoke("get_snapshot"));
+  await subscribe(render);
   showView(snapshot.settings.location ? "today" : "settings");
   setInterval(tick, 1000);
 }

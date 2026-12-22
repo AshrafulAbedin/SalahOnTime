@@ -1,61 +1,96 @@
-//! System tray icon. The tooltip and the menu's first line show the next
-//! prayer; left-click opens the window.
+//! System tray: an icon whose tooltip shows the next prayer, and a themed
+//! popover (`tray.html`) that opens above it on click.
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, FixedOffset, Utc};
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition};
 
 use crate::prayer;
 use crate::state::{AppState, Inner};
 
 const TRAY_ID: &str = "main";
+pub const POPOVER: &str = "tray";
+/// Gap between the popover and the screen edge or taskbar.
+const MARGIN: i32 = 12;
 
-/// The menu's "Next: …" line, plus its current text so it is only rewritten
-/// when it changes.
-struct NextItem {
-    item: MenuItem<Wry>,
-    text: Mutex<String>,
+/// When the popover was last hidden by losing focus.
+#[derive(Default)]
+struct PopoverState {
+    hidden_at: Mutex<Option<Instant>>,
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
-    let next = MenuItem::with_id(app, "next", "Loading…", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open SalahOnTime", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&next, &PredefinedMenuItem::separator(app)?, &open, &quit])?;
-
+    app.manage(PopoverState::default());
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().cloned().expect("bundled window icon"))
         .tooltip("SalahOnTime")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => show_window(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                position,
                 ..
             } = event
             {
-                show_window(tray.app_handle());
+                toggle_popover(tray.app_handle(), position.x, position.y);
             }
         })
         .build(app)?;
-
-    app.manage(NextItem {
-        item: next,
-        text: Mutex::new(String::new()),
-    });
     Ok(())
 }
 
+fn toggle_popover(app: &AppHandle, x: f64, y: f64) {
+    let Some(popover) = app.get_webview_window(POPOVER) else {
+        return;
+    };
+    if popover.is_visible().unwrap_or(false) {
+        hide_popover(app);
+        return;
+    }
+    // Clicking the icon while the popover is open takes focus from it first,
+    // which already hid it. Don't reopen it straight away.
+    let just_hidden = app
+        .state::<PopoverState>()
+        .hidden_at
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some_and(|t| t.elapsed() < Duration::from_millis(300));
+    if just_hidden {
+        return;
+    }
+
+    if let (Ok(size), Ok(Some(monitor))) = (popover.outer_size(), app.monitor_from_point(x, y)) {
+        let area = monitor.work_area();
+        let (w, h) = (size.width as i32, size.height as i32);
+        let (left, top) = (area.position.x, area.position.y);
+        let right = left + area.size.width as i32;
+        let bottom = top + area.size.height as i32;
+        // Centre above the icon, kept inside the work area so it sits clear
+        // of the taskbar wherever that is.
+        let px = (x as i32 - w / 2).clamp(left + MARGIN, (right - w - MARGIN).max(left + MARGIN));
+        let py = (y as i32 - h - MARGIN).clamp(top + MARGIN, (bottom - h - MARGIN).max(top + MARGIN));
+        let _ = popover.set_position(PhysicalPosition::new(px, py));
+    }
+    let _ = popover.show();
+    let _ = popover.set_focus();
+}
+
+pub fn hide_popover(app: &AppHandle) {
+    if let Some(popover) = app.get_webview_window(POPOVER) {
+        if popover.is_visible().unwrap_or(false) {
+            let _ = popover.hide();
+            *app.state::<PopoverState>()
+                .hidden_at
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        }
+    }
+}
+
 pub fn show_window(app: &AppHandle) {
+    hide_popover(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -63,46 +98,34 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
-/// Rewrites the tooltip and the menu's first line from the current state.
+/// Rewrites the tooltip from the current state.
 pub fn update(app: &AppHandle) {
-    let (label, tooltip) = describe(&app.state::<AppState>().lock(), Utc::now());
-
+    let tooltip = describe(&app.state::<AppState>().lock(), Utc::now());
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(&tooltip));
     }
-    let next = app.state::<NextItem>();
-    let mut shown = next.text.lock().unwrap_or_else(|e| e.into_inner());
-    if *shown != label && next.item.set_text(&label).is_ok() {
-        *shown = label;
-    }
 }
 
-fn describe(state: &Inner, now: DateTime<Utc>) -> (String, String) {
-    let status = |text: &str| (text.to_string(), format!("SalahOnTime\n{text}"));
-    if state.settings.location.is_none() {
-        return status("Set your location to begin");
-    }
-    let Some(table) = &state.timetable else {
-        return status(if state.error.is_some() {
-            "Couldn't load prayer times"
-        } else {
-            "Loading prayer times…"
-        });
+fn describe(state: &Inner, now: DateTime<Utc>) -> String {
+    let line = if state.settings.location.is_none() {
+        "Set your location to begin".to_string()
+    } else if let Some(table) = &state.timetable {
+        match table.next_after(now) {
+            Some(next) => format!(
+                "Next: {} at {}, {}{}",
+                next.name,
+                prayer::format_time(&next.at, state.settings.use_24_hour),
+                until(next.at, now),
+                if table.stale { " (offline)" } else { "" }
+            ),
+            None => "Prayer times unavailable".to_string(),
+        }
+    } else if state.error.is_some() {
+        "Couldn't load prayer times".to_string()
+    } else {
+        "Loading prayer times…".to_string()
     };
-    let Some(next) = table.next_after(now) else {
-        return status("Prayer times unavailable");
-    };
-
-    let time = prayer::format_time(&next.at, state.settings.use_24_hour);
-    let offline = if table.stale { " (offline)" } else { "" };
-    (
-        format!("Next: {} · {time}{offline}", next.name),
-        format!(
-            "SalahOnTime\n{} at {time}, {}{offline}",
-            next.name,
-            until(next.at, now)
-        ),
-    )
+    format!("SalahOnTime\n{line}")
 }
 
 /// "in 2h 14m", "in 5m", "in under a minute".

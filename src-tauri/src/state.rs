@@ -79,6 +79,7 @@ impl Inner {
             date: t.date_label.clone(),
             hijri: t.hijri.clone(),
             sunrise: prayer::format_time(&t.sunrise, use_24_hour),
+            sunrise_at: t.sunrise.to_rfc3339(),
             stale: t.stale,
             prayers: t
                 .schedule
@@ -113,6 +114,8 @@ struct DayView {
     date: String,
     hijri: String,
     sunrise: String,
+    /// Fajr's time ends at sunrise.
+    sunrise_at: String,
     stale: bool,
     /// Yesterday to tomorrow, so the window can find the previous and next
     /// prayer across midnight.

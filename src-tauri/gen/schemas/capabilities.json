@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Permissions granted to the SalahOnTime main window.","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-hide","core:window:allow-show","core:window:allow-set-focus","core:window:allow-start-dragging","notification:default"]}}
+{"default":{"identifier":"default","description":"Permissions for the main window and the tray popover.","local":true,"windows":["main","tray"],"permissions":["core:default","core:window:allow-hide"]}}

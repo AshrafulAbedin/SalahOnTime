@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" class="tray-page">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SalahOnTime</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="tray-panel">
+      <header class="tray-header">
+        <span class="brand-mark brand-mark--small" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4">
+            <circle cx="12.5" cy="16" r="6.5" />
+            <circle cx="19.5" cy="16" r="6.5" stroke="#f1f6f6" stroke-opacity="0.75" />
+          </svg>
+        </span>
+        <span class="tray-title">SalahOnTime</span>
+        <span id="place" class="hint tray-place"></span>
+      </header>
+
+      <p id="empty" class="tray-empty" hidden></p>
+
+      <section id="status" class="tray-status">
+        <div class="hero-top">
+          <div>
+            <div id="hero-kicker" class="kicker"></div>
+            <div class="hero-name-row">
+              <span id="hero-name" class="hero-name hero-name--small">—</span>
+              <span id="hero-ar" class="arabic"></span>
+            </div>
+          </div>
+          <span id="hero-time" class="pill pill--accent tabular">--:--</span>
+        </div>
+        <div class="tray-countdown">
+          <span id="hero-countdown-label" class="hint"></span>
+          <span id="hero-countdown" class="hero-countdown hero-countdown--small tabular">--:--:--</span>
+        </div>
+        <div class="progress">
+          <div class="progress-meta">
+            <span id="progress-from"></span>
+            <span id="progress-pct" class="tabular"></span>
+          </div>
+          <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+        </div>
+        <p id="offline" class="tray-offline" hidden>Offline: showing the last downloaded times</p>
+      </section>
+
+      <footer class="tray-actions">
+        <button id="open" class="btn btn--primary btn--sm" type="button">Open SalahOnTime</button>
+        <button id="quit" class="btn btn--surface btn--sm" type="button">Quit</button>
+      </footer>
+    </div>
+    <script type="module" src="tray.js"></script>
+  </body>
+</html>

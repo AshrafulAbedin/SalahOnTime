@@ -40,13 +40,16 @@ npm run build      # optimised build + installer
 
 ## How it behaves
 
-**Window**: two tabs. *Today* shows the next prayer with a countdown and
-cards for the five daily prayers. The bell on each card turns that prayer's
+**Window**: two tabs. *Today* highlights the prayer whose time is in
+progress, with the time left until it ends (Fajr ends at sunrise; between
+sunrise and Dhuhr it counts down to Dhuhr instead), and shows cards for the
+five daily prayers. The bell on each card turns that prayer's
 notifications on or off. *Settings* holds the location, calculation method,
 Asr school, reminder lead time, clock format, and the startup and tray options.
 
-**Tray**: the icon's tooltip and the first line of its menu show the next
-prayer. Left-click opens the window; the menu has Open and Quit.
+**Tray**: the icon's tooltip shows the next prayer. Clicking the icon opens
+a small popover above it with the current prayer and the time left, plus Open
+and Quit. It closes when it loses focus or on Esc.
 
 **First launch** opens Settings. Search for a city or use your network
 location; the timetable loads as soon as you pick one.
@@ -138,8 +141,9 @@ sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl \
 ## Layout
 
 ```
-src/                  index.html, style.css, app.js: the window, which only
-                      renders snapshots sent by Rust and saves settings
+src/                  the window (index.html, app.js) and the tray popover
+                      (tray.html, tray.js); shared.js holds what both use.
+                      They only render snapshots sent by Rust and save settings.
 src-tauri/src/
   main.rs             entry point
   lib.rs              commands, app setup, window lifecycle
@@ -147,7 +151,7 @@ src-tauri/src/
   scheduler.rs        background loop: fetching and notifications
   settings.rs         load/save the JSON config
   state.rs            shared in-memory state and the snapshot sent to the window
-  tray.rs             tray icon and menu
+  tray.rs             tray icon and popover placement
 ```
 
 ## Not in this build
