@@ -1,6 +1,6 @@
 [package]
 name = "salah-on-time"
-version = "0.2.0"
+version = "0.3.0"
 description = "Minimal desktop prayer-times companion"
 authors = ["Ashraful Abedin Fardin"]
 edition = "2021"
@@ -24,6 +24,10 @@ tokio = { version = "1", features = ["sync", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "charset", "http2"] }
 # Writes a registry Run key, a LaunchAgent, or an XDG .desktop entry.
 tauri-plugin-autostart = "2"
+# Keeps one copy running: a second launch focuses the first instead, so there
+# is only ever one tray icon and one scheduler sending notifications.
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 
 [profile.release]
 codegen-units = 1

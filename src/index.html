@@ -65,6 +65,10 @@
         </div>
 
         <div class="main-panel">
+          <div id="update-banner" class="status-banner status-banner--update" role="status" hidden>
+            <span id="update-banner-text"></span>
+            <button id="update-install" class="btn btn--sm btn--primary" type="button">Install &amp; restart</button>
+          </div>
           <div id="banner" class="status-banner" role="status" hidden>
             <span id="banner-text"></span>
             <button id="banner-retry" class="btn btn--sm btn--surface" type="button">Retry</button>
@@ -277,6 +281,13 @@
                   <span class="setting-desc">Closing the window keeps notifications on. Quit from the tray.</span>
                 </div>
                 <label class="toggle"><input type="checkbox" data-setting="minimizeToTray" aria-label="Keep running in the tray" /><span class="toggle-track"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title">Updates</span>
+                  <span id="update-status" class="setting-desc">SalahOnTime checks for new versions on its own</span>
+                </div>
+                <button id="update-check" class="btn btn--sm btn--surface" type="button">Check for updates</button>
               </div>
             </div>
           </section>

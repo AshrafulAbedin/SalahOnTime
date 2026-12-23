@@ -28,6 +28,13 @@ npm run dev        # dev build with hot reload of src/
 npm run build      # optimised build + installer
 ```
 
+`npm run build` signs the update files, so it needs the signing key (see
+below) in the environment:
+
+```bash
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/salahontime.key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" npm run build
+```
+
 `npm` is a build-time tool only. Once installed, the user interacts with the
 `.exe`, the tray, and Windows notifications — never with a terminal.
 
@@ -138,6 +145,28 @@ sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl \
 
 
 
+## Releases and updates
+
+Installed copies check GitHub Releases on their own (30 s after start, then
+every 6 hours), show a banner when a newer version is out, and install it when
+you click **Install & restart**. System settings has a **Check for updates**
+button too.
+
+To ship a release:
+
+1. Bump `version` in `src-tauri/Cargo.toml` and `package.json`.
+2. Commit, tag and push: `git tag v0.4.0 && git push --follow-tags`.
+
+`.github/workflows/release.yml` then builds Windows and Linux, signs the
+update files, and publishes the release with `latest.json`, the file the app
+reads to find updates.
+
+Updates are signed. The public key is `plugins.updater.pubkey` in
+`src-tauri/tauri.conf.json`. The private key lives outside the repo
+(`~/.tauri/salahontime.key`) and in the repository secret
+`TAURI_SIGNING_PRIVATE_KEY`. Keep a backup of it: without it you can't sign
+updates, and installed copies will refuse updates signed with any other key.
+
 ## Layout
 
 ```
@@ -152,6 +181,7 @@ src-tauri/src/
   settings.rs         load/save the JSON config
   state.rs            shared in-memory state and the snapshot sent to the window
   tray.rs             tray icon and popover placement
+  updater.rs          update checks against GitHub Releases, and install
 ```
 
 ## Not in this build
@@ -161,7 +191,6 @@ analytics.
 
 Known gaps to pick up next:
 
-- Launching a second instance is not yet prevented.
 - A failure to register autostart is logged to stderr but not shown in the UI.
 - Qibla direction, adhan audio, and per-prayer time adjustments are not
   implemented.

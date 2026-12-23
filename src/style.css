@@ -472,6 +472,12 @@ textarea {
   font-size: 12.5px;
 }
 
+.status-banner--update {
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent);
+}
+
 .empty-state {
   padding: 48px 20px;
   text-align: center;

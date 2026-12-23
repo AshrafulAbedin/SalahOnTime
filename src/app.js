@@ -5,6 +5,7 @@ import { $, ARABIC, invoke, paintHero, prayerStatus, statusKey, subscribe, tickH
 import { renderFasting } from "./fasting.js";
 import { initReads } from "./reads.js";
 import { clickSound, renderSounds, wireSounds } from "./sounds.js";
+import { initUpdates } from "./updates.js";
 
 const VIEWS = ["today", "fasting", "hajj", "zakah", "read", "location", "appearance", "sound", "system"];
 
@@ -295,6 +296,7 @@ function wire() {
   wireLocation();
   wireSounds(() => snapshot.settings);
   initReads();
+  initUpdates().catch((err) => console.error("updates:", err));
 }
 
 async function boot() {

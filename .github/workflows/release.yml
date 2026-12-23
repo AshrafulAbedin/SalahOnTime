@@ -1,0 +1,70 @@
+# Builds, signs and publishes a release when a version tag is pushed:
+#
+#   1. Bump "version" in src-tauri/Cargo.toml and package.json, e.g. to 0.4.0
+#   2. git commit -am "Release 0.4.0" && git tag v0.4.0 && git push --follow-tags
+#
+# The release carries the installers plus latest.json, which installed copies
+# read (via releases/latest) to find and verify the update. The tag must be
+# newer than the version people have installed, or they won't be offered it.
+#
+# Needs one repository secret, TAURI_SIGNING_PRIVATE_KEY: the contents of the
+# private key whose public half is "pubkey" in src-tauri/tauri.conf.json.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      # A Linux failure shouldn't hold back the Windows release, or vice versa.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+          - platform: ubuntu-22.04
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: SalahOnTime ${{ github.ref_name }}
+          releaseBody: Download the installer for your system below. Installed copies update themselves.
+          # Published straight away, since installed copies only see the
+          # latest published release.
+          releaseDraft: false
+          prerelease: false
+          # Upload latest.json, which the in-app updater reads.
+          includeUpdaterJson: true

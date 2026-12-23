@@ -10,6 +10,7 @@ mod settings;
 mod sounds;
 mod state;
 mod tray;
+mod updater;
 
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
@@ -160,6 +161,16 @@ fn apply_autostart(app: &AppHandle, enabled: bool) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must be registered first: a second launch exits here, before it
+        // builds a tray icon or starts a scheduler of its own.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // The autostart entry asks for the tray only; anything else
+            // (a Start menu or desktop shortcut) means "show me the app".
+            if !args.iter().any(|a| a == MINIMIZED_FLAG) {
+                tray::show_window(app);
+            }
+        }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
@@ -175,6 +186,7 @@ pub fn run() {
             app.manage(AppState::new(settings));
             tray::build(&handle)?;
             scheduler::spawn(handle.clone());
+            updater::spawn(handle.clone());
             if !start_hidden {
                 tray::show_window(&handle);
             }
@@ -214,6 +226,9 @@ pub fn run() {
             add_sound,
             remove_sound,
             sound_data,
+            updater::pending_update,
+            updater::check_for_update,
+            updater::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SalahOnTime");
