@@ -149,11 +149,65 @@
 
           <!-- Hajj -->
           <section id="view-hajj" class="view" hidden>
-            <div class="card placeholder">
-              <span class="arabic">الحج</span>
-              <h2 class="card-title">Hajj</h2>
-              <p class="hint">Coming soon.</p>
+            <div class="card hero hajj-hero">
+              <div class="hero-top">
+                <div>
+                  <div class="kicker">The fifth pillar</div>
+                  <div class="hero-name-row">
+                    <span class="hero-name">Hajj</span>
+                    <span class="arabic">الحج</span>
+                  </div>
+                </div>
+                <div id="hajj-hero-icon" class="hajj-icon hajj-icon--hero"></div>
+              </div>
+              <p class="hajj-lead">The pilgrimage to Makkah, owed once in a lifetime by every adult Muslim who is able to make the journey. Its rites run from the 8th to the 13th of Dhul Hijjah.</p>
+              <div id="hajj-when" class="hajj-when" hidden>
+                <div class="hajj-when-item">
+                  <span id="hajj-year" class="field-label"></span>
+                  <span class="hajj-when-label">Day of Arafah</span>
+                  <span id="hajj-arafah" class="hajj-when-date"></span>
+                </div>
+                <span id="hajj-countdown" class="pill pill--accent tabular"></span>
+              </div>
+              <p class="hint">Dates follow the Umm al-Qura calendar. Saudi Arabia confirms them by sighting the moon, so they can move by a day.</p>
             </div>
+
+            <div class="hajj-section">
+              <h2 class="view-title">Types of Hajj</h2>
+              <p class="hint">Choose one when you make the intention at the miqat.</p>
+            </div>
+            <div id="hajj-types" class="hajj-types"></div>
+
+            <div class="hajj-section">
+              <h2 class="view-title">The rites, day by day</h2>
+              <div id="hajj-ranks" class="hajj-ranks"></div>
+            </div>
+            <div id="hajj-days" class="hajj-days"></div>
+
+            <div class="card hajj-nusuk">
+                <div class="hajj-card-head">
+                  <div id="nusuk-icon" class="hajj-icon hajj-icon--accent"></div>
+                  <div>
+                    <h3 class="card-title">Nusuk <span class="arabic arabic--small">نسك</span></h3>
+                    <span class="hint">Official platform of the Ministry of Hajj and Umrah</span>
+                  </div>
+                </div>
+                <p class="hajj-text">Hajj pilgrims carry the Nusuk card, the ID that lets them into the holy sites, throughout their Hajj. The Nusuk app holds a digital copy, and is also where permits such as Umrah are booked.</p>
+                <div id="nusuk-links" class="hajj-actions"></div>
+            </div>
+
+            <div class="card stack">
+                <div class="hajj-card-head">
+                  <div id="hajj-sources-icon" class="hajj-icon"></div>
+                  <div>
+                    <h3 class="card-title">Sources</h3>
+                    <span class="hint">The Qur'an, authentic hadith, and the Ministry</span>
+                  </div>
+                </div>
+                <div id="hajj-sources"></div>
+            </div>
+
+            <p class="hint">A summary to help you prepare. Scholars differ on some details, so learn the rulings from a scholar and follow the guidance of your Hajj group.</p>
           </section>
 
           <!-- Zakah -->

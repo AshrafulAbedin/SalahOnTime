@@ -3,6 +3,7 @@
 
 import { $, ARABIC, invoke, paintHero, prayerStatus, statusKey, subscribe, tickHero } from "./shared.js";
 import { renderFasting } from "./fasting.js";
+import { initHajj, updateHajj } from "./hajj.js";
 import { initReads } from "./reads.js";
 import { clickSound, renderSounds, wireSounds } from "./sounds.js";
 import { initUpdates } from "./updates.js";
@@ -153,8 +154,9 @@ function prayerCard(prayer, status, now, settings) {
 }
 
 function tick() {
-  if (!snapshot?.day) return;
   const now = Date.now();
+  updateHajj(now);
+  if (!snapshot?.day) return;
   renderFasting(snapshot, now);
   const status = prayerStatus(snapshot.day, now);
   if (statusKey(status) !== renderedKey) renderToday();
@@ -296,6 +298,7 @@ function wire() {
   wireLocation();
   wireSounds(() => snapshot.settings);
   initReads();
+  initHajj();
   initUpdates().catch((err) => console.error("updates:", err));
 }
 
