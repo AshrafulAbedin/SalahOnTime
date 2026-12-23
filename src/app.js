@@ -2,6 +2,12 @@
 // settings; fetching, scheduling, notifications and formatting live in Rust.
 
 import { $, ARABIC, invoke, paintHero, prayerStatus, statusKey, subscribe, tickHero } from "./shared.js";
+import { renderFasting } from "./fasting.js";
+import { initReads } from "./reads.js";
+import { clickSound, renderSounds, wireSounds } from "./sounds.js";
+
+const VIEWS = ["today", "fasting", "hajj", "zakah", "read", "location", "appearance", "sound", "system"];
+
 
 const svg = (body) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -42,10 +48,16 @@ function showView(name) {
   document.querySelectorAll("[data-view]").forEach((tab) => {
     const active = tab.dataset.view === name;
     tab.classList.toggle("is-active", active);
-    tab.setAttribute("aria-selected", String(active));
+    if (tab.getAttribute("role") === "tab") tab.setAttribute("aria-selected", String(active));
   });
-  $("view-today").hidden = name !== "today";
-  $("view-settings").hidden = name !== "settings";
+  for (const view of VIEWS) $(`view-${view}`).hidden = view !== name;
+  setMenu(false);
+}
+
+function setMenu(open) {
+  $("menu").hidden = !open;
+  $("menu-button").setAttribute("aria-expanded", String(open));
+  $("menu-button").classList.toggle("is-active", open);
 }
 
 // ---------------------------------------------------------------------------
@@ -65,6 +77,7 @@ function render(next) {
 
   showBanner(day?.stale ? `Offline: showing the last downloaded times. ${error ?? ""}` : error);
   renderToday();
+  renderFasting(snapshot, Date.now());
   renderSettings(settings);
 }
 
@@ -74,7 +87,7 @@ function renderToday() {
   $("empty").hidden = Boolean(day);
   if (!day) {
     $("empty").textContent = !settings.location
-      ? "Choose a location in Settings to see today's prayer times."
+      ? "Open the menu at the top left and choose Location to see today's prayer times."
       : error
         ? "Couldn't load prayer times."
         : "Loading prayer times…";
@@ -141,6 +154,7 @@ function prayerCard(prayer, status, now, settings) {
 function tick() {
   if (!snapshot?.day) return;
   const now = Date.now();
+  renderFasting(snapshot, now);
   const status = prayerStatus(snapshot.day, now);
   if (statusKey(status) !== renderedKey) renderToday();
   else tickHero(status, now);
@@ -158,6 +172,13 @@ function renderSettings(settings) {
   document.querySelectorAll("[data-school]").forEach((tile) => {
     tile.classList.toggle("is-selected", Number(tile.dataset.school) === settings.asrSchool);
   });
+  document.querySelectorAll("[data-theme-choice]").forEach((tile) => {
+    tile.classList.toggle("is-selected", tile.dataset.themeChoice === settings.theme);
+  });
+  document.querySelectorAll("[data-light]").forEach((tile) => {
+    tile.classList.toggle("is-selected", (tile.dataset.light === "true") === settings.lightMode);
+  });
+  renderSounds(settings);
 }
 
 // ---------------------------------------------------------------------------
@@ -241,7 +262,8 @@ function wire() {
 
   document.querySelectorAll("[data-setting]").forEach((input) => {
     input.addEventListener("change", () => {
-      const value = input.type === "checkbox" ? input.checked : Number(input.value);
+      const value =
+        input.type === "checkbox" ? input.checked : "text" in input.dataset ? input.value : Number(input.value);
       save({ [input.dataset.setting]: value });
     });
   });
@@ -250,9 +272,29 @@ function wire() {
     tile.addEventListener("click", () => save({ asrSchool: Number(tile.dataset.school) }));
   });
 
+  document.querySelectorAll("[data-theme-choice]").forEach((tile) => {
+    tile.addEventListener("click", () => save({ theme: tile.dataset.themeChoice }));
+  });
+  document.querySelectorAll("[data-light]").forEach((tile) => {
+    tile.addEventListener("click", () => save({ lightMode: tile.dataset.light === "true" }));
+  });
+
+  $("menu-button").addEventListener("click", (e) => {
+    e.stopPropagation();
+    clickSound();
+    setMenu($("menu").hidden);
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("menu").hidden && !$("menu").contains(e.target)) setMenu(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setMenu(false);
+  });
+
   $("banner-retry").addEventListener("click", () => invoke("retry"));
-  $("test-notification").addEventListener("click", () => invoke("test_notification"));
   wireLocation();
+  wireSounds(() => snapshot.settings);
+  initReads();
 }
 
 async function boot() {
@@ -261,7 +303,7 @@ async function boot() {
 
   wire();
   await subscribe(render);
-  showView(snapshot.settings.location ? "today" : "settings");
+  showView(snapshot.settings.location ? "today" : "location");
   setInterval(tick, 1000);
 }
 

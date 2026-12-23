@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::prayer;
@@ -103,6 +103,8 @@ fn announce_due(app: &AppHandle) {
                 due.push((
                     format!("{} in {lead} min", p.name),
                     format!("{} begins at {time}.", p.name),
+                    settings.reminder_sound.clone(),
+                    false,
                 ));
             }
             if within(p.at, now, ON_TIME_GRACE_MINUTES)
@@ -111,12 +113,18 @@ fn announce_due(app: &AppHandle) {
                 due.push((
                     format!("{} time", p.name),
                     format!("It is time for {} — {time}.", p.name),
+                    settings.prayer_sound.clone(),
+                    true,
                 ));
             }
         }
     }
-    for (title, body) in due {
-        notify(app, &title, &body);
+    let popup = app.state::<AppState>().lock().settings.tray_popup;
+    for (title, body, sound, on_time) in due {
+        notify(app, &title, &body, &sound);
+        if on_time && popup {
+            crate::tray::pop_up(app);
+        }
     }
 }
 
@@ -124,8 +132,18 @@ fn within(start: DateTime<FixedOffset>, now: DateTime<Utc>, grace_minutes: i64) 
     start <= now && now < start + Duration::minutes(grace_minutes)
 }
 
-pub fn notify(app: &AppHandle, title: &str, body: &str) {
-    if let Err(err) = app.notification().builder().title(title).body(body).show() {
+/// Shows a notification. `sound` is a Windows sound name (Default,
+/// Reminder, Mail, SMS, IM, Alarm, Call…), "Silent", or one of the user's
+/// MP3s, which the main window plays since toasts can't.
+pub fn notify(app: &AppHandle, title: &str, body: &str, sound: &str) {
+    let mut builder = app.notification().builder().title(title).body(body);
+    if let Some(id) = sound.strip_prefix(crate::sounds::CUSTOM) {
+        let _ = app.emit_to("main", "play-sound", id);
+    } else if sound != "Silent" {
+        // Without a sound name the Windows toast is sent silently.
+        builder = builder.sound(sound);
+    }
+    if let Err(err) = builder.show() {
         eprintln!("could not show notification \"{title}\": {err}");
     }
 }

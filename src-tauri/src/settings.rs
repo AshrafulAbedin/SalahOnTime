@@ -55,6 +55,13 @@ impl PrayerAlerts {
     }
 }
 
+/// An MP3 the user added; the file is `sounds/<id>.mp3` in the app data folder.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct CustomSound {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -70,7 +77,21 @@ pub struct Settings {
     pub start_with_system: bool,
     /// Closing the window hides it to the tray instead of quitting.
     pub minimize_to_tray: bool,
+    /// Sound when a prayer begins: a Windows sound name, "Silent", or
+    /// "custom:<id>" for one of `custom_sounds`.
+    pub prayer_sound: String,
+    /// Sound for the reminder before a prayer, in the same form.
+    pub reminder_sound: String,
+    /// The user's MP3s, oldest first; at most `MAX_CUSTOM_SOUNDS`.
+    pub custom_sounds: Vec<CustomSound>,
+    /// Also open the tray panel when a prayer begins.
+    pub tray_popup: bool,
+    /// Colour theme: "teal", "emerald" or "violet".
+    pub theme: String,
+    pub light_mode: bool,
 }
+
+pub const MAX_CUSTOM_SOUNDS: usize = 3;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -83,6 +104,12 @@ impl Default for Settings {
             use_24_hour: false,
             start_with_system: false,
             minimize_to_tray: true,
+            prayer_sound: "Reminder".into(),
+            reminder_sound: "Default".into(),
+            custom_sounds: Vec::new(),
+            tray_popup: false,
+            theme: "teal".into(),
+            light_mode: false,
         }
     }
 }

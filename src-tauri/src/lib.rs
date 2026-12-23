@@ -7,6 +7,7 @@
 mod prayer;
 mod scheduler;
 mod settings;
+mod sounds;
 mod state;
 mod tray;
 
@@ -47,7 +48,9 @@ async fn detect_location() -> Result<Location, String> {
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+fn save_settings(app: AppHandle, mut settings: Settings) -> Result<(), String> {
+    // The sound list changes only through add_sound and remove_sound.
+    settings.custom_sounds = app.state::<AppState>().lock().settings.custom_sounds.clone();
     settings::save(&app, &settings)?;
     apply_autostart(&app, settings.start_with_system);
 
@@ -76,8 +79,66 @@ fn quit(app: AppHandle) {
 }
 
 #[tauri::command]
-fn test_notification(app: AppHandle) {
-    scheduler::notify(&app, "SalahOnTime", "Notifications are working.");
+fn test_notification(app: AppHandle, sound: String) {
+    scheduler::notify(&app, "SalahOnTime", "This is how your notification will sound.", &sound);
+}
+
+/// Saves an MP3 sent as the raw request body; its file name comes in the
+/// `x-name` header, URI-encoded.
+#[tauri::command]
+fn add_sound(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the file's bytes".into());
+    };
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(decode_uri)
+        .unwrap_or_else(|| "Sound".into());
+    sounds::add(&app, name, bytes)
+}
+
+#[tauri::command]
+fn remove_sound(app: AppHandle, id: String) -> Result<(), String> {
+    sounds::remove(&app, &id)
+}
+
+#[tauri::command]
+fn sound_data(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+    sounds::read(&app, &id).map(tauri::ipc::Response::new)
+}
+
+/// Undoes `encodeURIComponent`.
+fn decode_uri(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+        match (bytes[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(b)) => {
+                out.push(b);
+                i += 3;
+            }
+            (b, _) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Opens a reading resource in the default browser. Only web links, so a
+/// saved note can never launch a local program.
+#[tauri::command]
+fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Only http and https links can be opened.".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Registers or clears the OS launch entry.
@@ -100,6 +161,7 @@ fn apply_autostart(app: &AppHandle, enabled: bool) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED_FLAG]),
@@ -148,6 +210,10 @@ pub fn run() {
             open_window,
             quit,
             test_notification,
+            open_link,
+            add_sound,
+            remove_sound,
+            sound_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SalahOnTime");

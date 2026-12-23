@@ -7,10 +7,30 @@ export const $ = (id) => document.getElementById(id);
 
 export const ARABIC = { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" };
 
+const THEME_KEY = "salahontime.theme";
+
+/** Sets the colour theme on <html>, and remembers it so the next start
+ * paints in the right colours before the first snapshot arrives. */
+function applyTheme(theme, light) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.mode = light ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, JSON.stringify([theme, light]));
+}
+
+try {
+  applyTheme(...(JSON.parse(localStorage.getItem(THEME_KEY)) ?? ["teal", false]));
+} catch {
+  applyTheme("teal", false);
+}
+
 /** Calls `render` with the current snapshot, then again on every change. */
 export async function subscribe(render) {
-  await listen("snapshot", (event) => render(event.payload));
-  render(await invoke("get_snapshot"));
+  const show = (snapshot) => {
+    applyTheme(snapshot.settings.theme, snapshot.settings.lightMode);
+    render(snapshot);
+  };
+  await listen("snapshot", (event) => show(event.payload));
+  show(await invoke("get_snapshot"));
 }
 
 /**
@@ -62,12 +82,22 @@ export function tickHero(status, now) {
     return;
   }
   const end = Date.parse(until.at);
-  const secs = Math.max(0, Math.floor((end - now) / 1000));
-  const pad = (n) => String(n).padStart(2, "0");
-  $("hero-countdown").textContent = `${pad(Math.floor(secs / 3600))}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`;
+  $("hero-countdown").textContent = countdown(end - now);
 
-  const start = from ? Date.parse(from.at) : end;
-  const pct = end > start ? Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100))) : 0;
+  const pct = from ? percent(Date.parse(from.at), end, now) : 0;
   $("progress-pct").textContent = from ? `${pct}%` : "";
   $("progress-fill").style.width = `${pct}%`;
+}
+
+/** Milliseconds as hh:mm:ss. */
+export function countdown(ms) {
+  const secs = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(secs / 3600))}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`;
+}
+
+/** How far `now` is from `start` to `end`, 0–100. */
+export function percent(start, end, now) {
+  if (end <= start) return 0;
+  return Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)));
 }

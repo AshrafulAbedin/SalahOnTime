@@ -61,6 +61,24 @@ fn toggle_popover(app: &AppHandle, x: f64, y: f64) {
         return;
     }
 
+    place_and_show(app, x, y);
+}
+
+/// Opens the popover above the tray icon, as if it had been clicked, for
+/// when a prayer begins.
+pub fn pop_up(app: &AppHandle) {
+    let Some(rect) = app.tray_by_id(TRAY_ID).and_then(|t| t.rect().ok().flatten()) else {
+        return;
+    };
+    let pos = rect.position.to_physical::<f64>(1.0);
+    let size = rect.size.to_physical::<f64>(1.0);
+    place_and_show(app, pos.x + size.width / 2.0, pos.y);
+}
+
+fn place_and_show(app: &AppHandle, x: f64, y: f64) {
+    let Some(popover) = app.get_webview_window(POPOVER) else {
+        return;
+    };
     if let (Ok(size), Ok(Some(monitor))) = (popover.outer_size(), app.monitor_from_point(x, y)) {
         let area = monitor.work_area();
         let (w, h) = (size.width as i32, size.height as i32);

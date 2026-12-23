@@ -9,27 +9,58 @@
   <body>
     <div class="app">
       <header class="topbar">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12.5" cy="16" r="6.5" />
-            <circle cx="19.5" cy="16" r="6.5" stroke="#f1f6f6" stroke-opacity="0.75" />
-          </svg>
-        </span>
+        <img class="brand-mark" src="logo.png" alt="" />
         <div>
           <h1 id="title" class="page-title">SalahOnTime</h1>
           <p id="meta" class="page-meta">Loading…</p>
+        </div>
+        <div class="menu">
+          <button id="menu-button" class="icon-btn" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg>
+          </button>
+          <div id="menu" class="menu-list" role="menu" hidden>
+            <div class="menu-heading">Settings</div>
+            <button class="menu-item" data-view="location" role="menuitem" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+              <span>Location</span>
+            </button>
+            <button class="menu-item" data-view="appearance" role="menuitem" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5" /><circle cx="17.5" cy="10.5" r="1.5" /><circle cx="8.5" cy="7.5" r="1.5" /><circle cx="6.5" cy="12.5" r="1.5" /><path d="M12 2a10 10 0 0 0 0 20c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13A1.64 1.64 0 0 1 14.44 16.5h2A5.56 5.56 0 0 0 22 10.94C22 6.06 17.5 2 12 2Z" /></svg>
+              <span>Appearance</span>
+            </button>
+            <button class="menu-item" data-view="sound" role="menuitem" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
+              <span>Sound &amp; Notification</span>
+            </button>
+            <button class="menu-item" data-view="system" role="menuitem" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></svg>
+              <span>System Settings</span>
+            </button>
+          </div>
         </div>
       </header>
 
       <main class="panel-shell">
         <div class="tab-strip" role="tablist">
-          <button class="folder-tab is-active" data-view="today" role="tab" aria-selected="true" type="button">
+          <button class="folder-tab is-active" data-view="today" role="tab" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
             <span>Today</span>
           </button>
-          <button class="folder-tab" data-view="settings" role="tab" aria-selected="false" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
-            <span>Settings</span>
+          <button class="folder-tab" data-view="fasting" role="tab" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11Z" /></svg>
+            <span>Fasting</span>
+          </button>
+          <button class="folder-tab" data-view="hajj" role="tab" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8 12 4l8 4v11H4Z" /><path d="M4 11h16" /></svg>
+            <span>Hajj</span>
+          </button>
+          <button class="folder-tab" data-view="zakah" role="tab" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" /><path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" /></svg>
+            <span>Zakah</span>
+          </button>
+          <button class="folder-tab" data-view="read" role="tab" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2Z" /><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" /></svg>
+            <span>Read</span>
           </button>
         </div>
 
@@ -39,6 +70,7 @@
             <button id="banner-retry" class="btn btn--sm btn--surface" type="button">Retry</button>
           </div>
 
+          <!-- Today -->
           <section id="view-today" class="view">
             <p id="empty" class="empty-state" hidden></p>
 
@@ -72,10 +104,82 @@
             </div>
           </section>
 
-          <section id="view-settings" class="view" hidden>
+          <!-- Fasting -->
+          <section id="view-fasting" class="view" hidden>
+            <p id="fast-empty" class="empty-state" hidden></p>
+
+            <div id="fast" class="card hero fast">
+              <div class="hero-top">
+                <div>
+                  <div id="fast-kicker" class="kicker">Today's fast</div>
+                  <div class="hero-name-row">
+                    <span id="fast-state" class="hero-name">—</span>
+                    <span class="arabic">الصوم</span>
+                  </div>
+                </div>
+                <span id="fast-length" class="pill tabular"></span>
+              </div>
+
+              <div class="fast-row">
+                <div class="fast-end">
+                  <span class="field-label">Sehri ends</span>
+                  <span id="fast-sehri" class="fast-time tabular">--:--</span>
+                  <span class="hint">At Fajr</span>
+                </div>
+
+                <div class="fast-middle">
+                  <div id="fast-countdown-label" class="hint"></div>
+                  <div id="fast-countdown" class="hero-countdown tabular">--:--:--</div>
+                  <div class="progress-track"><div id="fast-fill" class="progress-fill"></div></div>
+                  <span id="fast-pct" class="hint tabular"></span>
+                </div>
+
+                <div class="fast-end fast-end--right">
+                  <span class="field-label">Iftar</span>
+                  <span id="fast-iftar" class="fast-time tabular">--:--</span>
+                  <span class="hint">At Maghrib</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Hajj -->
+          <section id="view-hajj" class="view" hidden>
+            <div class="card placeholder">
+              <span class="arabic">الحج</span>
+              <h2 class="card-title">Hajj</h2>
+              <p class="hint">Coming soon.</p>
+            </div>
+          </section>
+
+          <!-- Zakah -->
+          <section id="view-zakah" class="view" hidden>
+            <div class="card placeholder">
+              <span class="arabic">الزكاة</span>
+              <h2 class="card-title">Zakah</h2>
+              <p class="hint">Coming soon.</p>
+            </div>
+          </section>
+
+          <!-- Read -->
+          <section id="view-read" class="view" hidden>
+            <div class="read-toolbar">
+              <div id="read-filters" class="chip-row" aria-label="Filter by category"></div>
+              <button id="read-add" class="btn btn--primary" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+                Add your reads
+              </button>
+            </div>
+            <p id="read-empty" class="empty-state" hidden>Nothing here yet. Add a book, an article or a lecture with your notes.</p>
+            <div id="read-list" class="read-grid"></div>
+          </section>
+
+          <!-- Settings: Location -->
+          <section id="view-location" class="view" hidden>
+            <h2 class="view-title">Location</h2>
             <div class="grid-2">
               <div class="card stack">
-                <h2 class="card-title">Location</h2>
+                <h3 class="card-title">Place</h3>
                 <div class="current-location">
                   <span id="loc-name" class="current-location-name">Not set</span>
                   <span id="loc-region" class="hint"></span>
@@ -89,7 +193,7 @@
               </div>
 
               <div class="card stack">
-                <h2 class="card-title">Calculation</h2>
+                <h3 class="card-title">Calculation</h3>
                 <label class="field">
                   <span class="field-label">Method</span>
                   <select id="method" class="select" data-setting="calculationMethod"></select>
@@ -109,23 +213,50 @@
                 </div>
               </div>
             </div>
+          </section>
 
-            <div class="card">
-              <h2 class="card-title">Preferences</h2>
-              <div class="setting-row">
-                <div class="setting-copy">
-                  <span class="setting-title">Reminder before prayer</span>
-                  <span class="setting-desc">A notification ahead of each prayer, plus one when it begins</span>
-                </div>
-                <select class="select select--compact" data-setting="preAlertMinutes" aria-label="Reminder before prayer">
-                  <option value="0">Off</option>
-                  <option value="5">5 min</option>
-                  <option value="10">10 min</option>
-                  <option value="15">15 min</option>
-                  <option value="20">20 min</option>
-                  <option value="30">30 min</option>
-                </select>
+          <!-- Settings: Appearance -->
+          <section id="view-appearance" class="view" hidden>
+            <h2 class="view-title">Appearance</h2>
+            <div class="card stack">
+              <h3 class="card-title">Theme</h3>
+              <div class="tile-grid tile-grid--3">
+                <button class="option-tile" data-theme-choice="teal" type="button">
+                  <span class="swatches"><span class="swatch swatch--teal-a"></span><span class="swatch swatch--teal-b"></span><span class="swatch swatch--teal-c"></span></span>
+                  <span class="option-tile-title">Obsidian Teal</span>
+                  <span class="option-tile-sub">Teal with a warm glow</span>
+                </button>
+                <button class="option-tile" data-theme-choice="emerald" type="button">
+                  <span class="swatches"><span class="swatch swatch--emerald-a"></span><span class="swatch swatch--emerald-b"></span><span class="swatch swatch--emerald-c"></span></span>
+                  <span class="option-tile-title">Emerald Gold</span>
+                  <span class="option-tile-sub">Deep green and gold</span>
+                </button>
+                <button class="option-tile" data-theme-choice="violet" type="button">
+                  <span class="swatches"><span class="swatch swatch--violet-a"></span><span class="swatch swatch--violet-b"></span><span class="swatch swatch--violet-c"></span></span>
+                  <span class="option-tile-title">Midnight Violet</span>
+                  <span class="option-tile-sub">Violet, ivory and yellow</span>
+                </button>
               </div>
+            </div>
+            <div class="card stack">
+              <h3 class="card-title">Mode</h3>
+              <div class="tile-grid">
+                <button class="option-tile" data-light="false" type="button">
+                  <span class="option-tile-title">Dark</span>
+                  <span class="option-tile-sub">Easy on the eyes at night</span>
+                </button>
+                <button class="option-tile" data-light="true" type="button">
+                  <span class="option-tile-title">Light</span>
+                  <span class="option-tile-sub">Bright and clear by day</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Settings: System -->
+          <section id="view-system" class="view" hidden>
+            <h2 class="view-title">System Settings</h2>
+            <div class="card">
               <div class="setting-row">
                 <div class="setting-copy">
                   <span class="setting-title">24-hour clock</span>
@@ -143,22 +274,120 @@
               <div class="setting-row">
                 <div class="setting-copy">
                   <span class="setting-title">Keep running in the tray</span>
-                  <span class="setting-desc">Closing the window keeps notifications on. Quit from the tray menu.</span>
+                  <span class="setting-desc">Closing the window keeps notifications on. Quit from the tray.</span>
                 </div>
                 <label class="toggle"><input type="checkbox" data-setting="minimizeToTray" aria-label="Keep running in the tray" /><span class="toggle-track"></span></label>
               </div>
+            </div>
+          </section>
+
+          <!-- Settings: Sound & Notification -->
+          <section id="view-sound" class="view" hidden>
+            <h2 class="view-title">Sound &amp; Notification</h2>
+
+            <div class="card stack">
+              <div class="card-head">
+                <div class="setting-copy">
+                  <h3 class="card-title">Your sounds</h3>
+                  <span class="setting-desc">Up to 3 MP3 files, such as an adhan. Adding a fourth replaces the oldest.</span>
+                </div>
+                <label class="btn btn--outline btn--sm">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+                  Add MP3
+                  <input id="sound-file" class="visually-hidden" type="file" accept=".mp3,audio/mpeg" />
+                </label>
+              </div>
+              <ul id="sound-list" class="sound-list"></ul>
+              <p id="sound-empty" class="hint">No sounds added yet.</p>
+              <p id="sound-status" class="hint" role="status"></p>
+            </div>
+
+            <div class="card">
               <div class="setting-row">
                 <div class="setting-copy">
-                  <span class="setting-title">Test notification</span>
-                  <span class="setting-desc">Check that your system shows SalahOnTime notifications</span>
+                  <span class="setting-title">Prayer sound</span>
+                  <span class="setting-desc">Plays when a prayer begins</span>
                 </div>
-                <button id="test-notification" class="btn btn--outline btn--sm" type="button">Send test</button>
+                <div class="setting-control">
+                  <select class="select select--compact" data-setting="prayerSound" data-text aria-label="Prayer sound"></select>
+                  <button class="btn btn--outline btn--sm" data-play="prayerSound" type="button">Play</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title">Reminder before prayer</span>
+                  <span class="setting-desc">A heads-up notification ahead of each prayer</span>
+                </div>
+                <select class="select select--compact" data-setting="preAlertMinutes" aria-label="Reminder before prayer">
+                  <option value="0">Off</option>
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="20">20 min</option>
+                  <option value="30">30 min</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title">Reminder sound</span>
+                  <span class="setting-desc">Plays with the heads-up notification</span>
+                </div>
+                <div class="setting-control">
+                  <select class="select select--compact" data-setting="reminderSound" data-text aria-label="Reminder sound"></select>
+                  <button class="btn btn--outline btn--sm" data-play="reminderSound" type="button">Play</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title">Notify through the system tray</span>
+                  <span class="setting-desc">Also open the tray panel above the taskbar when a prayer begins</span>
+                </div>
+                <label class="toggle"><input type="checkbox" data-setting="trayPopup" aria-label="Notify through the system tray" /><span class="toggle-track"></span></label>
               </div>
             </div>
+            <p class="hint">If you hear nothing from a Windows sound, check that SalahOnTime may play sounds in Windows Settings › System › Notifications.</p>
           </section>
         </div>
       </main>
     </div>
+
+    <dialog id="editor" class="editor" aria-label="Read">
+      <form id="editor-form" method="dialog" novalidate>
+        <input id="editor-title" class="editor-title" placeholder="Untitled" autocomplete="off" />
+
+        <div class="prop">
+          <span class="prop-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.42 0l8.58-8.58a1 1 0 0 0 0-1.42Z" /><circle cx="7" cy="7" r="1.5" /></svg>
+            Categories
+          </span>
+          <div class="prop-value">
+            <div id="editor-cats" class="chip-row"></div>
+            <input id="editor-cat-input" class="prop-input" placeholder="Add a category, press Enter" autocomplete="off" />
+            <div id="editor-cat-suggest" class="chip-row"></div>
+          </div>
+        </div>
+
+        <div class="prop">
+          <span class="prop-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+            Resources
+          </span>
+          <div class="prop-value">
+            <div id="editor-resources" class="resource-list"></div>
+            <button id="editor-add-resource" class="ghost-btn" type="button">+ Add resource</button>
+          </div>
+        </div>
+
+        <textarea id="editor-notes" class="editor-notes" placeholder="Write your notes…"></textarea>
+
+        <footer class="editor-foot">
+          <button id="editor-delete" class="ghost-btn ghost-btn--danger" type="button">Delete</button>
+          <span class="editor-spacer"></span>
+          <button id="editor-cancel" class="btn btn--surface btn--sm" type="button">Cancel</button>
+          <button class="btn btn--primary btn--sm" type="submit">Save</button>
+        </footer>
+      </form>
+    </dialog>
 
     <script type="module" src="app.js"></script>
   </body>
